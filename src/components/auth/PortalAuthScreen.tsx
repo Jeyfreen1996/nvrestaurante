@@ -12,6 +12,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { BrandMark } from '../BrandMark';
+import { supabaseConfigStatus } from '../../lib/supabase';
 import type { MapTheme } from '../../types/restaurant';
 import type { AppBranding, AuthRole, PortalUserProfile } from '../../types/management';
 
@@ -159,9 +160,11 @@ export function PortalAuthScreen({
           <div className="auth-alert is-error" role="alert">
             <AlertCircle size={15} style={{ flexShrink: 0 }} />
             <span>
-              Acceso bloqueado: faltan <code>VITE_SUPABASE_URL</code> y{' '}
-              <code>VITE_SUPABASE_ANON_KEY</code>. Configurá las variables de entorno para
-              sincronizar con {branding.appName}.
+              Acceso bloqueado: faltan variables en el build actual (
+              <code>VITE_SUPABASE_URL</code>: {supabaseConfigStatus.hasValidUrl ? 'OK' : 'Falta'} ·{' '}
+              <code>VITE_SUPABASE_ANON_KEY</code>: {supabaseConfigStatus.hasValidKey ? 'OK' : 'Falta'}).
+              Si acabás de guardarlas en Vercel, tocá <strong>Redeploy</strong> (sin caché) para
+              que se incluyan en la compilación.
             </span>
           </div>
         )}

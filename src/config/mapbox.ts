@@ -12,7 +12,15 @@ export interface MapboxSecurityStatus {
  * Nunca permite tokens secretos (sk.*) en el cliente y provee fallback limpio a CartoDB.
  */
 export function getMapboxConfig(): MapboxSecurityStatus {
-  const rawToken = (import.meta.env.VITE_MAPBOX_ACCESS_TOKEN as string | undefined)?.trim() ?? '';
+  const env = import.meta.env as Record<string, unknown>;
+  const candidate =
+    env.VITE_MAPBOX_ACCESS_TOKEN ??
+    env.VITE_MAPBOX_TOKEN ??
+    env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+  const rawToken =
+    typeof candidate === 'string'
+      ? candidate.trim().replace(/^["']|["']$/g, '').trim()
+      : '';
 
   if (!rawToken) {
     return {
