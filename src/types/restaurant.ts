@@ -50,6 +50,7 @@ export interface MenuDish {
   tags: DishTag[];
   section: 'Entradas' | 'Principales' | 'Bebidas & Postres';
   image?: string;
+  isAvailable?: boolean;
   isPromo?: boolean;
   promoBadge?: string;
   promoItems?: string[];

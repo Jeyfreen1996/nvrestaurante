@@ -13,14 +13,12 @@ import {
   MessageSquare,
   Moon,
   Navigation,
-  Plus,
   PlusCircle,
   RefreshCw,
   Send,
   Settings,
   Star,
   Sun,
-  Trash2,
   Upload,
   Utensils,
 } from 'lucide-react';
@@ -30,7 +28,6 @@ import {
   formatRestaurantCategories,
   getRestaurantCategories,
   type CuisineCategory,
-  type DishTag,
   type MapTheme,
   type MenuDish,
   type PriceTier,
@@ -59,6 +56,7 @@ import { ConversionFunnelChart, SparkAreaChart } from '../charts/AnalyticsCharts
 import { ExactLocationPicker } from '../map/ExactLocationPicker';
 import { RestaurantLogo } from '../RestaurantLogo';
 import { SmartNotificationBroadcastStudio } from '../SmartNotificationBroadcastStudio';
+import { MenuManagerStudio } from './MenuManagerStudio';
 import { PaidAdsStudio } from './PaidAdsStudio';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 
@@ -97,8 +95,6 @@ interface RestaurantOwnerPortalProps {
   onReplyToReview: (reviewId: string, reply: string) => void;
   onNotify: (msg: string) => void;
 }
-
-const ALL_DISH_TAGS: DishTag[] = ['Más pedido', 'Vegano', 'Sin TACC', 'De autor', 'Picante'];
 
 export function RestaurantOwnerPortal({
   restaurants,
@@ -142,17 +138,6 @@ export function RestaurantOwnerPortal({
     () => restaurants.find((r) => r.id === selectedRestaurantId) ?? restaurants[0],
     [restaurants, selectedRestaurantId]
   );
-
-  // Estado para nuevo plato
-  const [dishName, setDishName] = useState('');
-  const [dishDesc, setDishDesc] = useState('');
-  const [dishPrice, setDishPrice] = useState('590');
-  const [dishSection, setDishSection] = useState<MenuDish['section']>('Principales');
-  const [dishTags, setDishTags] = useState<DishTag[]>(['Más pedido']);
-  const [dishImage, setDishImage] = useState<string>('');
-  const [dishIsPromo, setDishIsPromo] = useState(false);
-  const [dishPromoBadge, setDishPromoBadge] = useState('PROMO ESPECIAL');
-  const [uploadingDishImage, setUploadingDishImage] = useState(false);
 
   // Estado respuestas a reseñas
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -349,50 +334,6 @@ export function RestaurantOwnerPortal({
     const count = ownEvents.filter((ev) => ev.createdAt.slice(0, 10) === key).length;
     return { label, value: count };
   });
-
-  const handleToggleDishTag = (tag: DishTag) => {
-    setDishTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
-
-  const handleUploadDishImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingDishImage(true);
-    try {
-      const url = await uploadAppAssetLogo(file, 'dishes');
-      setDishImage(url);
-      onNotify('Foto del plato cargada');
-    } catch {
-      onNotify('No se pudo procesar la foto del plato');
-    } finally {
-      setUploadingDishImage(false);
-    }
-  };
-
-  const handleCreateDish = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!dishName.trim()) return;
-    const created: MenuDish = {
-      id: `dish-${Date.now().toString().slice(-6)}`,
-      name: dishName.trim(),
-      description: dishDesc.trim() || 'Preparado fresco en nuestra cocina con ingredientes seleccionados.',
-      priceUYU: Math.max(90, Number(dishPrice) || 490),
-      tags: dishTags,
-      section: dishSection,
-      image: dishImage || undefined,
-      isPromo: dishIsPromo || undefined,
-      promoBadge: dishIsPromo ? dishPromoBadge.trim() || 'PROMO ESPECIAL' : undefined,
-    };
-    onAddDish(restaurant.id, created);
-    setDishName('');
-    setDishDesc('');
-    setDishPrice('590');
-    setDishImage('');
-    setDishIsPromo(false);
-    onNotify(`Plato "${created.name}" agregado al menú público`);
-  };
 
   const handleUploadProfileLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -875,219 +816,16 @@ export function RestaurantOwnerPortal({
             />
           )}
 
-          {/* ======================== TAB 3: GESTOR DE MENÚ ======================== */}
+          {/* ======================== TAB 3: GESTOR COMPLETO DE MENÚ ======================== */}
           {activeTab === 'menu' && (
-            <section className="panel-grid-asymmetric">
-              <article className="panel-card">
-                <div className="panel-card-header">
-                  <div>
-                    <h3>Platos Publicados ({restaurant.featuredDishes.length})</h3>
-                    <p>Los cambios se reflejan de inmediato en el Drawer de Menú del mapa</p>
-                  </div>
-                </div>
-
-                <div className="dish-list">
-                  {restaurant.featuredDishes.map((dish) => (
-                    <div key={dish.id} className="dish-item">
-                      <div className="dish-item-row">
-                        {dish.image && (
-                          <img
-                            src={dish.image}
-                            alt={dish.name}
-                            className="dish-thumb"
-                            loading="lazy"
-                          />
-                        )}
-                        <div className="dish-content">
-                          <div className="dish-top">
-                            <div>
-                              <h4 className="dish-name">{dish.name}</h4>
-                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                                {dish.section}
-                              </span>
-                            </div>
-                            <div className="action-row">
-                              <span className="dish-price">{formatUYU(dish.priceUYU)}</span>
-                              <button
-                                type="button"
-                                className="btn-sm"
-                                onClick={() => {
-                                  onUpdateDish(restaurant.id, dish.id, { priceUYU: dish.priceUYU + 50 });
-                                  onNotify(`Precio de "${dish.name}" actualizado`);
-                                }}
-                                title="Aumentar $U 50"
-                              >
-                                +$U 50
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-sm is-danger"
-                                onClick={() => {
-                                  onDeleteDish(restaurant.id, dish.id);
-                                  onNotify(`Plato "${dish.name}" eliminado`);
-                                }}
-                                aria-label={`Eliminar ${dish.name}`}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </div>
-                          <p className="dish-desc">{dish.description}</p>
-                          {dish.tags.length > 0 && (
-                            <div className="dish-tags">
-                              {dish.tags.map((tag) => (
-                                <span key={tag} className="dish-tag">
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </article>
-
-              <article className="panel-card">
-                <div className="panel-card-header">
-                  <div>
-                    <h3>Agregar Nuevo Plato</h3>
-                    <p>Publicá novedades o platos de temporada al instante</p>
-                  </div>
-                </div>
-
-                <form onSubmit={handleCreateDish} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div className="field-group">
-                    <label className="field-label">Nombre del plato *</label>
-                    <input
-                      id="new-dish-name-input"
-                      required
-                      className="field-input"
-                      placeholder="Ej. Milanesa de Berenjena Ahumada"
-                      value={dishName}
-                      onChange={(e) => setDishName(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-grid-2">
-                    <div className="field-group">
-                      <label className="field-label">Precio ($U) *</label>
-                      <input
-                        required
-                        type="number"
-                        min={50}
-                        className="field-input"
-                        value={dishPrice}
-                        onChange={(e) => setDishPrice(e.target.value)}
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-label">Sección</label>
-                      <select
-                        className="field-select"
-                        value={dishSection}
-                        onChange={(e) => setDishSection(e.target.value as MenuDish['section'])}
-                      >
-                        <option value="Entradas">Entradas</option>
-                        <option value="Principales">Principales</option>
-                        <option value="Bebidas & Postres">Bebidas & Postres</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="field-group">
-                    <label className="field-label">Foto del plato (opcional)</label>
-                    <div className="dish-upload-box">
-                      {dishImage ? (
-                        <img src={dishImage} alt="Vista previa del plato" className="dish-thumb" />
-                      ) : null}
-                      <label className="btn-sm is-primary" style={{ cursor: 'pointer' }}>
-                        <Upload size={14} />
-                        <span>{uploadingDishImage ? 'Subiendo...' : dishImage ? 'Cambiar foto' : 'Subir foto del plato'}</span>
-                        <input
-                          id="new-dish-image-input"
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={handleUploadDishImage}
-                          style={{ display: 'none' }}
-                          disabled={uploadingDishImage}
-                        />
-                      </label>
-                      {dishImage && (
-                        <button
-                          type="button"
-                          className="btn-sm"
-                          onClick={() => setDishImage('')}
-                        >
-                          Quitar
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="field-group">
-                    <label className="field-label">Descripción</label>
-                    <textarea
-                      className="field-textarea"
-                      placeholder="Ingredientes, cocción o maridaje recomendado..."
-                      value={dishDesc}
-                      onChange={(e) => setDishDesc(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="field-group">
-                    <label className="field-label">Etiquetas</label>
-                    <div className="chip-select-wrap">
-                      {ALL_DISH_TAGS.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          className={`chip-select-btn ${dishTags.includes(tag) ? 'is-selected' : ''}`}
-                          onClick={() => handleToggleDishTag(tag)}
-                        >
-                          {tag}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="field-group">
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={dishIsPromo}
-                        onChange={(e) => setDishIsPromo(e.target.checked)}
-                      />
-                      <span>Destacar como Promoción Especial (con efecto animado en carta)</span>
-                    </label>
-                    {dishIsPromo && (
-                      <input
-                        className="field-input"
-                        style={{ marginTop: 6 }}
-                        placeholder="Etiqueta de promo (ej. SÚPER PROMO x2)"
-                        value={dishPromoBadge}
-                        onChange={(e) => setDishPromoBadge(e.target.value)}
-                      />
-                    )}
-                  </div>
-
-                  <button id="add-dish-submit-btn" type="submit" className="btn-primary-action">
-                    <Plus size={15} />
-                    <span>Publicar plato en menú</span>
-                  </button>
-                </form>
-              </article>
-            </section>
+            <MenuManagerStudio
+              restaurant={restaurant}
+              onAddDish={onAddDish}
+              onUpdateDish={onUpdateDish}
+              onDeleteDish={onDeleteDish}
+              onUpdateRestaurant={onUpdateRestaurant}
+              onNotify={onNotify}
+            />
           )}
 
           {/* ======================== TAB 4: PERFIL & HORARIOS ======================== */}
